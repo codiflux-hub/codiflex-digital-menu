@@ -1,0 +1,105 @@
+CREATE TABLE IF NOT EXISTS users (
+  user_id INT AUTO_INCREMENT PRIMARY KEY,
+  owner_id INT DEFAULT NULL,
+  username VARCHAR(100) UNIQUE NOT NULL,
+  password_hash VARCHAR(255) NOT NULL,
+  role VARCHAR(50) NOT NULL DEFAULT 'shop_owner',
+  status TINYINT(1) NOT NULL DEFAULT 1,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+
+
+CREATE TABLE IF NOT EXISTS shops (
+    shop_id INT AUTO_INCREMENT PRIMARY KEY,
+    brand_id INT DEFAULT NULL,
+    owner_id INT DEFAULT NULL,
+    shop_name VARCHAR(150) NOT NULL,
+    shop_description TEXT,
+    shop_contact VARCHAR(80),
+    fssai_license VARCHAR(100),
+    contact_email VARCHAR(150),
+    address_line VARCHAR(255),
+    area VARCHAR(120),
+    city VARCHAR(120),
+    state VARCHAR(120),
+    country VARCHAR(120),
+    logo_path VARCHAR(255),
+    instagram_url VARCHAR(255),
+    facebook_url VARCHAR(255),
+    plan_level TINYINT NOT NULL DEFAULT 1,
+    subscription_end_date DATE DEFAULT NULL,
+    status TINYINT(1) NOT NULL DEFAULT 1,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    FOREIGN KEY (brand_id) REFERENCES brands(brand_id) ON DELETE SET NULL,
+    FOREIGN KEY (owner_id) REFERENCES users(user_id) ON DELETE SET NULL
+);
+
+CREATE TABLE IF NOT EXISTS brands (
+  brand_id INT AUTO_INCREMENT PRIMARY KEY,
+  brand_name VARCHAR(150) NOT NULL,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+
+CREATE TABLE IF NOT EXISTS shop_images (
+  image_id INT AUTO_INCREMENT PRIMARY KEY,
+  shop_id INT NOT NULL,
+  image_url VARCHAR(255) DEFAULT NULL,
+  image_path VARCHAR(255) DEFAULT NULL,
+  image_type VARCHAR(50) NOT NULL DEFAULT 'gallery',
+  caption VARCHAR(255) DEFAULT NULL,
+  status TINYINT(1) NOT NULL DEFAULT 1,
+  is_featured TINYINT(1) NOT NULL DEFAULT 0,
+  sort_order INT NOT NULL DEFAULT 0,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY (shop_id) REFERENCES shops(shop_id) ON DELETE CASCADE
+);
+
+-- Menu categories (per brand)
+CREATE TABLE IF NOT EXISTS menu_categories (
+  cat_id INT AUTO_INCREMENT PRIMARY KEY,
+  shop_id INT DEFAULT NULL,
+  brand_id INT DEFAULT NULL,
+  category_name_en VARCHAR(200) NOT NULL,
+  category_name_ta VARCHAR(200) DEFAULT NULL,
+  category_name_hi VARCHAR(200) DEFAULT NULL,
+  status TINYINT(1) NOT NULL DEFAULT 1,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY (brand_id) REFERENCES brands(brand_id) ON DELETE SET NULL,
+  FOREIGN KEY (shop_id) REFERENCES shops(shop_id) ON DELETE SET NULL
+);
+
+-- Menu items (multi-language)
+CREATE TABLE IF NOT EXISTS menu_items (
+  item_id INT AUTO_INCREMENT PRIMARY KEY,
+  brand_id INT DEFAULT NULL,
+  shop_id INT DEFAULT NULL,
+  cat_id INT NOT NULL,
+  item_name_en VARCHAR(200) NOT NULL,
+  item_name_ta VARCHAR(200) DEFAULT NULL,
+  item_name_hi VARCHAR(200) DEFAULT NULL,
+  price DECIMAL(10,2) DEFAULT 0.00,
+  status TINYINT(1) NOT NULL DEFAULT 1,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY (cat_id) REFERENCES menu_categories(cat_id) ON DELETE CASCADE,
+  FOREIGN KEY (brand_id) REFERENCES brands(brand_id) ON DELETE SET NULL,
+  FOREIGN KEY (shop_id) REFERENCES shops(shop_id) ON DELETE SET NULL
+);
+
+-- Menu item prices stored in a dedicated table
+CREATE TABLE IF NOT EXISTS menu_item_prices (
+  price_id INT AUTO_INCREMENT PRIMARY KEY,
+  shop_id INT DEFAULT NULL,
+  brand_id INT DEFAULT NULL,
+  cat_id INT NOT NULL,
+  item_id INT NOT NULL,
+  price DECIMAL(10,2) NOT NULL DEFAULT 0.00,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  FOREIGN KEY (item_id) REFERENCES menu_items(item_id) ON DELETE CASCADE,
+  FOREIGN KEY (cat_id) REFERENCES menu_categories(cat_id) ON DELETE CASCADE,
+  FOREIGN KEY (brand_id) REFERENCES brands(brand_id) ON DELETE SET NULL,
+  FOREIGN KEY (shop_id) REFERENCES shops(shop_id) ON DELETE SET NULL
+);
