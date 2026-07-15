@@ -33,6 +33,16 @@ $text = [
 ];
 
 $shopId = isset($_GET['shop_id']) ? intval($_GET['shop_id']) : 0;
+$source = $_GET['source'] ?? '';
+
+if ($source === 'add_menu') {
+    $_SESSION['add_menu_return'] = 'add_menu.php?shop_id=' . $shopId;
+    unset($_SESSION['edit_menu_return']);
+} elseif ($source === 'edit_menu') {
+    $_SESSION['edit_menu_return'] = 'edit_menu.php?shop_id=' . $shopId . '&lang=' . urlencode($lang);
+    unset($_SESSION['add_menu_return']);
+}
+
 $shop = null;
 
 $categories = [];
@@ -50,7 +60,7 @@ if ($shopId > 0) {
         }
 
         if ($shop) {
-            $stmt = $conn->prepare("SELECT cat_id, category_name_en, status FROM menu_categories WHERE shop_id = ? ORDER BY category_name_en");
+            $stmt = $conn->prepare("SELECT cat_id, category_name_en, status FROM menu_categories WHERE shop_id = ? AND status = 1 ORDER BY category_name_en");
             if ($stmt) {
                 $stmt->bind_param('i', $shopId);
                 $stmt->execute();
@@ -66,9 +76,9 @@ if ($shopId > 0) {
             }
 
             if (!empty($categories)) {
-                $stmt = $conn->prepare("SELECT m.cat_id, m.item_name_en, COALESCE(p.price, m.price) AS price, m.status FROM menu_items m LEFT JOIN menu_item_prices p ON m.item_id = p.item_id WHERE m.shop_id = ? ORDER BY m.cat_id, m.item_name_en");
+                $stmt = $conn->prepare("SELECT DISTINCT m.cat_id, m.item_name_en, COALESCE(p.price, m.price) AS price, m.status FROM menu_items m LEFT JOIN (SELECT item_id, cat_id, MAX(price) AS price FROM menu_item_prices GROUP BY item_id, cat_id) p ON p.item_id = m.item_id AND p.cat_id = m.cat_id WHERE m.shop_id = ? AND m.status = 1 AND EXISTS (SELECT 1 FROM menu_categories c WHERE c.cat_id = m.cat_id AND c.shop_id = ? AND c.status = 1) ORDER BY m.cat_id, m.item_name_en");
                 if ($stmt) {
-                    $stmt->bind_param('i', $shopId);
+                    $stmt->bind_param('ii', $shopId, $shopId);
                     $stmt->execute();
                     $result = $stmt->get_result();
                     if ($result) {
@@ -129,7 +139,13 @@ if ($shopId > 0) {
 <div class="container">
     <div class="top-bar">
         <h1><?= htmlspecialchars($text[$lang]['title']); ?></h1>
-        <a href="view_shops.php?lang=<?= htmlspecialchars($lang); ?>"><?= htmlspecialchars($text[$lang]['back']); ?></a>
+        <?php if ($source === 'add_menu'): ?>
+            <a href="add_menu.php?shop_id=<?= $shopId; ?>"><?= htmlspecialchars($text[$lang]['back']); ?></a>
+        <?php elseif ($source === 'edit_menu'): ?>
+            <a href="edit_menu.php?shop_id=<?= $shopId; ?>&lang=<?= htmlspecialchars($lang); ?>"><?= htmlspecialchars($text[$lang]['back']); ?></a>
+        <?php else: ?>
+            <a href="edit_menu.php?lang=<?= htmlspecialchars($lang); ?>"><?= htmlspecialchars($text[$lang]['back']); ?></a>
+        <?php endif; ?>
     </div>
 
     <?php if (!$shop): ?>
@@ -153,7 +169,7 @@ if ($shopId > 0) {
         <div class="categories">
             <div class="categories-header">
                 <h2><?= htmlspecialchars($text[$lang]['categories']); ?></h2>
-                <a class="add-category" href="add_menu.php?shop_id=<?= $shop['shop_id']; ?>">Add new category</a>
+                <a class="add-category" href="add_menu.php?shop_id=<?= $shop['shop_id']; ?><?= $source === 'edit_menu' ? '&source=edit_menu' : '&source=add_menu'; ?>">Add new category</a>
             </div>
             <?php if (count($categories)): ?>
                 <div class="category-grid">
@@ -164,7 +180,7 @@ if ($shopId > 0) {
                                     <h3><?= htmlspecialchars($category['category_name_en']); ?></h3>
                                     <p>Status: <?= $category['status'] == 1 ? 'Active' : 'Inactive'; ?></p>
                                 </div>
-                                <a class="edit-link" href="add_menu.php?shop_id=<?= $shop['shop_id']; ?>&edit_category=<?= $category['cat_id']; ?>">Edit</a>
+                                <a class="edit-link" href="edit_menu_back.php?shop_id=<?= $shop['shop_id']; ?>&edit_category=<?= $category['cat_id']; ?><?= $source === 'edit_menu' ? '&source=edit_menu' : '&source=add_menu'; ?>">Edit</a>
                             </div>
                             <?php if (!empty($category['items'])): ?>
                                 <ul class="item-list">

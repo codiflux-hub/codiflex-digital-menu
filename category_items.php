@@ -52,7 +52,7 @@ if ($shopId > 0) {
         }
 
         if ($shop) {
-            $stmt = $conn->prepare("SELECT cat_id, category_name_en, status FROM menu_categories WHERE shop_id = ? ORDER BY category_name_en");
+            $stmt = $conn->prepare("SELECT cat_id, category_name_en, category_name_ta, category_name_hi, status FROM menu_categories WHERE shop_id = ? AND status = 1 ORDER BY category_name_en");
             if ($stmt) {
                 $stmt->bind_param('i', $shopId);
                 $stmt->execute();
@@ -68,9 +68,9 @@ if ($shopId > 0) {
             }
 
             if (!empty($categories)) {
-                $stmt = $conn->prepare("SELECT m.cat_id, m.item_name_en, COALESCE(p.price, m.price) AS price, m.status FROM menu_items m LEFT JOIN menu_item_prices p ON m.item_id = p.item_id WHERE m.shop_id = ? ORDER BY m.cat_id, m.item_name_en");
+                $stmt = $conn->prepare("SELECT DISTINCT m.cat_id, m.item_name_en, m.item_name_ta, m.item_name_hi, COALESCE(p.price, m.price) AS price, m.status FROM menu_items m LEFT JOIN (SELECT item_id, cat_id, MAX(price) AS price FROM menu_item_prices GROUP BY item_id, cat_id) p ON p.item_id = m.item_id AND p.cat_id = m.cat_id WHERE m.shop_id = ? AND m.status = 1 AND EXISTS (SELECT 1 FROM menu_categories c WHERE c.cat_id = m.cat_id AND c.shop_id = ? AND c.status = 1) ORDER BY m.cat_id, m.item_name_en");
                 if ($stmt) {
-                    $stmt->bind_param('i', $shopId);
+                    $stmt->bind_param('ii', $shopId, $shopId);
                     $stmt->execute();
                     $result = $stmt->get_result();
                     if ($result) {

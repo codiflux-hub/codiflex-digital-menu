@@ -20,6 +20,16 @@ $brandCount = $conn->query("SELECT COUNT(*) as count FROM brands")->fetch_assoc(
 $ownerCount = $conn->query("SELECT COUNT(*) as count FROM owners WHERE status = 1")->fetch_assoc()['count'];
 $employeeCount = $conn->query("SELECT COUNT(*) as count FROM employees WHERE status = 1")->fetch_assoc()['count'];
 
+// Get all active shops for QR code section
+$shopsList = [];
+$shopsResult = $conn->query("SELECT shop_id, shop_name, area, city FROM shops WHERE status = 1 ORDER BY shop_name");
+if ($shopsResult) {
+    while ($row = $shopsResult->fetch_assoc()) {
+        $shopsList[] = $row;
+    }
+    $shopsResult->free();
+}
+
 $conn->close();
 ?>
 <!DOCTYPE html>
@@ -115,6 +125,68 @@ $conn->close();
         .menu-item p {
             font-weight: 600;
             font-size: 14px;
+        }
+        .qr-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 15px;
+        }
+        .qr-card {
+            background: #f8f9fa;
+            border: 2px solid #e9ecef;
+            border-radius: 10px;
+            padding: 18px;
+            transition: all 0.3s;
+        }
+        .qr-card:hover {
+            border-color: #667eea;
+            box-shadow: 0 4px 12px rgba(102, 126, 234, 0.15);
+        }
+        .qr-card h6 {
+            margin: 0 0 8px;
+            color: #333;
+            font-weight: 700;
+        }
+        .qr-card p {
+            margin: 0 0 12px;
+            font-size: 13px;
+            color: #666;
+        }
+        .qr-buttons {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+        .qr-btn {
+            flex: 1;
+            min-width: 100px;
+            padding: 8px 12px;
+            border: none;
+            border-radius: 6px;
+            font-size: 12px;
+            font-weight: 600;
+            cursor: pointer;
+            text-decoration: none;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            transition: all 0.2s;
+        }
+        .qr-btn-primary {
+            background: #667eea;
+            color: white;
+        }
+        .qr-btn-primary:hover {
+            background: #5568d3;
+        }
+        .qr-btn-secondary {
+            background: white;
+            color: #667eea;
+            border: 2px solid #667eea;
+        }
+        .qr-btn-secondary:hover {
+            background: #f0f4ff;
         }
     </style>
 </head>
@@ -229,6 +301,32 @@ $conn->close();
                 <p>Add Menu</p>
             </a> -->
         </div>
+    </div>
+
+    <!-- QR Code Section -->
+    <div class="menu-section">
+        <h3>🔳 Store QR Codes</h3>
+        <?php if (!empty($shopsList)): ?>
+            <p style="color: #666; margin-bottom: 20px; font-size: 14px;">Generate unique QR codes for each store. Customers can scan these codes to access the store's digital menu.</p>
+            <div class="qr-grid">
+                <?php foreach ($shopsList as $shop): ?>
+                    <div class="qr-card">
+                        <h6><?= htmlspecialchars($shop['shop_name']); ?></h6>
+                        <p><?= htmlspecialchars($shop['area'] ?? ''); ?><?= ($shop['area'] && $shop['city']) ? ', ' : ''; ?><?= htmlspecialchars($shop['city'] ?? ''); ?></p>
+                        <div class="qr-buttons">
+                            <a href="generate_qr.php?shop_id=<?= $shop['shop_id']; ?>" class="qr-btn qr-btn-primary" target="_blank">
+                                <i class="fas fa-qrcode"></i> View
+                            </a>
+                            <a href="generate_qr.php?shop_id=<?= $shop['shop_id']; ?>&action=download" class="qr-btn qr-btn-secondary" download>
+                                <i class="fas fa-download"></i> Download
+                            </a>
+                        </div>
+                    </div>
+                <?php endforeach; ?>
+            </div>
+        <?php else: ?>
+            <p style="color: #999; text-align: center; padding: 20px;">No active shops available. <a href="add_shop.php" style="color: #667eea; text-decoration: none;">Add a shop</a> to generate QR codes.</p>
+        <?php endif; ?>
     </div>
 
     <!-- User Management Section -->

@@ -1,14 +1,21 @@
 <?php
-header('Content-Type: application/json');
-
+// Accept input from JSON body, POST or GET. Support `format` and `sep` for plain output.
 $rawInput = file_get_contents('php://input');
 $input = json_decode($rawInput, true);
 if (!is_array($input)) {
     parse_str($rawInput, $input);
 }
-$text = trim($input['text'] ?? $_POST['text'] ?? '');
+$text = trim($input['text'] ?? $_POST['text'] ?? $_GET['text'] ?? '');
+$format = strtolower(trim($input['format'] ?? $_POST['format'] ?? $_GET['format'] ?? 'json'));
+$sep = $input['sep'] ?? $_POST['sep'] ?? $_GET['sep'] ?? "\t";
 if ($text === '') {
-    echo json_encode(['error' => 'Text is required']);
+    if ($format === 'plain') {
+        header('Content-Type: text/plain; charset=utf-8');
+        echo 'Text is required';
+    } else {
+        header('Content-Type: application/json');
+        echo json_encode(['error' => 'Text is required']);
+    }
     exit;
 }
 
@@ -76,4 +83,19 @@ $response = [
     'items' => $items,
 ];
 
-echo json_encode($response);
+if ($format === 'plain') {
+    header('Content-Type: text/plain; charset=utf-8');
+    $out = [];
+    $out[] = 'English' . $sep . 'Tamil' . $sep . 'Hindi';
+    foreach ($items as $it) {
+        $eng = trim($it['english']);
+        $ta = trim($it['tamil']);
+        $hi = trim($it['hindi']);
+        $out[] = $eng . $sep . $ta . $sep . $hi;
+    }
+    echo implode("\n", $out);
+    exit;
+}
+
+header('Content-Type: application/json');
+echo json_encode($response, JSON_UNESCAPED_UNICODE);

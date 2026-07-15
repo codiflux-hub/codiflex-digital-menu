@@ -3,7 +3,7 @@ require_once __DIR__ . '/sql_configration.php';
 
 $shopId = isset($_GET['shop_id']) ? (int)$_GET['shop_id'] : 0;
 if ($shopId <= 0) {
-    echo '<p style="color:red;">Shop ID is required in the URL (example: add_menu.php?shop_id=1).</p>';
+    echo '<p style="color:#ef4444; font-weight:bold; text-align:center; margin-top:50px;">Shop ID is required in the URL.</p>';
     exit;
 }
 
@@ -11,157 +11,188 @@ $conn = new mysqli($servername, $username, $password, $dbname);
 if ($conn->connect_error) {
     die('Database connection failed: ' . $conn->connect_error);
 }
+
+// Fetch shop reference details
 $stmt = $conn->prepare("SELECT shop_id, shop_name, brand_id FROM shops WHERE shop_id = ? AND status = 1");
 $stmt->bind_param('i', $shopId);
 $stmt->execute();
-$result = $stmt->get_result();
-$shop = $result ? $result->fetch_assoc() : null;
+$shop = $stmt->get_result()->fetch_assoc();
 $stmt->close();
 
-$categoriesList = [];
-$editedCategory = null;
-$editedItems = [];
-$editCategoryId = isset($_GET['edit_category']) ? (int)$_GET['edit_category'] : 0;
-
-if ($shop) {
-    $stmt = $conn->prepare("SELECT cat_id, category_name_en, status FROM menu_categories WHERE shop_id = ? ORDER BY category_name_en");
-    $stmt->bind_param('i', $shopId);
-    $stmt->execute();
-    $result = $stmt->get_result();
-    if ($result) {
-        while ($row = $result->fetch_assoc()) {
-            $categoriesList[] = $row;
-        }
-        $result->free();
-    }
-    $stmt->close();
-
-    if ($editCategoryId > 0) {
-        $stmt = $conn->prepare("SELECT cat_id, category_name_en, category_name_ta, category_name_hi, status FROM menu_categories WHERE cat_id = ? AND shop_id = ? LIMIT 1");
-        $stmt->bind_param('ii', $editCategoryId, $shopId);
-        $stmt->execute();
-        $result = $stmt->get_result();
-        $editedCategory = $result ? $result->fetch_assoc() : null;
-        $stmt->close();
-        if ($editedCategory) {
-            $stmt = $conn->prepare("SELECT item_name_en, item_name_ta, item_name_hi, price, status FROM menu_items WHERE cat_id = ? ORDER BY item_id");
-            $stmt->bind_param('i', $editCategoryId);
-            $stmt->execute();
-            $res2 = $stmt->get_result();
-            if ($res2) {
-                while ($itemRow = $res2->fetch_assoc()) {
-                    $editedItems[] = [
-                        'name' => $itemRow['item_name_en'],
-                        'name_ta' => $itemRow['item_name_ta'],
-                        'name_hi' => $itemRow['item_name_hi'],
-                        'price' => $itemRow['price'],
-                        'status' => (int)$itemRow['status'],
-                    ];
-                }
-                $res2->free();
-            }
-            $stmt->close();
-        }
-    }
-}
-
-$conn->close();
-
 if (!$shop) {
-    echo '<p style="color:red;">Shop not found or inactive.</p>';
+    $conn->close();
+    echo '<p style="color:#ef4444; font-weight:bold; text-align:center; margin-top:50px;">Shop not found or inactive.</p>';
     exit;
 }
+
+// Fetch active categories for the dropdown selector logic
+$categoriesList = [];
+$catQuery = $conn->prepare("SELECT cat_id, category_name_en FROM menu_categories WHERE shop_id = ? ORDER BY category_name_en ASC");
+$catQuery->bind_param('i', $shopId);
+$catQuery->execute();
+$resCat = $catQuery->get_result();
+while ($r = $resCat->fetch_assoc()) {
+    $categoriesList[] = $r;
+}
+$catQuery->close();
+$conn->close();
 
 $success = isset($_GET['success']) ? true : false;
 $error = isset($_GET['error']) ? $_GET['error'] : null;
 ?>
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Add Menu for <?= htmlspecialchars($shop['shop_name']); ?></title>
+    <title>Add Menu | Codeflex Digital</title>
     <style>
-        body { font-family: 'Segoe UI', sans-serif; background: #f4f7f6; margin: 0; padding: 20px; }
-        .container { max-width: 820px; margin: auto; background: #fff; padding: 24px; border-radius: 16px; box-shadow: 0 14px 40px rgba(0,0,0,.08); }
-        h1 { margin-top: 0; color: #2c3e50; }
-        label { display: block; margin: 18px 0 6px; font-weight: 600; }
-        input[type="text"], select { width: 100%; padding: 12px 14px; border: 1px solid #ccc; border-radius: 10px; font-size: 1rem; }
-        .button-row { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 18px; }
-        button { border: none; border-radius: 10px; cursor: pointer; padding: 12px 18px; font-size: 1rem; }
-        button.primary { background: #3498db; color: white; }
-        button.secondary { background: #7f8c8d; color: white; }
-        .translate-button { background: #16a085; color: white; }
-        .item-row { display: grid; grid-template-columns: 2fr 1fr 1fr 1fr auto auto; gap: 12px; margin-bottom: 12px; align-items: center; }
-        .item-row input, .item-row select { width: 100%; }
-        .item-row button { background: #e74c3c; color: white; width: 42px; height: 42px; border-radius: 10px; }
-        .status-row { display: grid; grid-template-columns: repeat(auto-fit,minmax(160px,1fr)); gap: 12px; }
-        .message { margin: 18px 0; padding: 14px 18px; border-radius: 12px; }
-        .message.success { background: #eafaf1; color: #1d7a3d; }
-        .message.error { background: #fdecea; color: #a12f2f; }
+        :root {
+            --primary: #2563eb;
+            --primary-hover: #1d4ed8;
+            --secondary: #64748b;
+            --secondary-hover: #475569;
+            --success: #10b981;
+            --danger: #ef4444;
+            --bg: #f8fafc;
+            --card-bg: #ffffff;
+            --text: #0f172a;
+            --border: #cbd5e1;
+        }
+        body { font-family: 'Segoe UI', system-ui, sans-serif; background: var(--bg); margin: 0; padding: 40px 20px; color: var(--text); }
+        .container { max-width: 1300px; margin: auto; background: var(--card-bg); padding: 32px; border-radius: 16px; box-shadow: 0 10px 25px rgba(0,0,0,0.05); }
+        .header-area { border-bottom: 1px solid var(--border); padding-bottom: 20px; margin-bottom: 24px; }
+        h1 { margin: 0; color: var(--text); font-size: 1.75rem; font-weight: 700; }
+        .shop-badge { display: inline-block; background: #e2e8f0; padding: 6px 12px; border-radius: 20px; font-weight: 600; font-size: 0.875rem; margin-top: 8px; color: var(--secondary); }
+        label { display: block; margin: 16px 0 6px; font-weight: 600; font-size: 0.9rem; }
+        input[type="text"], input[type="number"], select { width: 100%; padding: 10px 14px; border: 1px solid var(--border); border-radius: 8px; font-size: 0.95rem; box-sizing: border-box; }
+        input:focus, select:focus { outline: none; border-color: var(--primary); }
+        .button-row { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 20px; }
+        button, .btn { border: none; border-radius: 8px; cursor: pointer; padding: 10px 20px; font-size: 0.95rem; font-weight: 600; transition: all 0.2s; display: inline-flex; align-items: center; justify-content: center; text-decoration: none; }
+        button.primary { background: var(--primary); color: white; }
+        button.primary:hover { background: var(--primary-hover); }
+        button.secondary, .btn.secondary { background: var(--secondary); color: white; }
+        button.secondary:hover, .btn.secondary:hover { background: var(--secondary-hover); }
+        .translate-button { background: var(--success); color: white; margin-top: 8px; }
+        .item-table-header { display: grid; grid-template-columns: 1.5fr 1fr 1fr 1.5fr 1.5fr 0.8fr 1.2fr 0.8fr 0.8fr 0.8fr 0.8fr 0.8fr auto; gap: 10px; margin-bottom: 10px; font-weight: 600; font-size: 0.85rem; color: var(--secondary); padding: 0 10px; }
+        .item-row { display: grid; grid-template-columns: 1.5fr 1fr 1fr 1.5fr 1.5fr 0.8fr 1.2fr 0.8fr 0.8fr 0.8fr 0.8fr 0.8fr auto; gap: 10px; margin-bottom: 12px; align-items: center; background: #f8fafc; padding: 12px; border-radius: 8px; border: 1px solid #edf2f7; }
+        .item-row button.remove-btn { background: var(--danger); color: white; width: 36px; height: 36px; border-radius: 8px; font-size: 1.1rem; }
+        .message { margin: 20px 0; padding: 14px 18px; border-radius: 8px; font-weight: 500; }
+        .message.success { background: #ecfdf5; color: #065f46; border-left: 4px solid var(--success); }
+        .message.error { background: #fef2f2; color: #991b1b; border-left: 4px solid var(--danger); }
+        
+        /* Category card structures */
+        .cat-card { background: #f1f5f9; padding: 20px; border-radius: 12px; margin-bottom: 24px; border: 1px solid var(--border); }
+        .radio-group { display: flex; gap: 24px; margin-bottom: 20px; border-bottom: 1px solid var(--border); padding-bottom: 15px; }
+        .radio-label { display: inline-flex; align-items: center; cursor: pointer; font-size: 0.95rem; font-weight: 600; color: var(--text); }
+        .radio-label input[type="radio"] { margin-right: 8px; width: 18px; height: 18px; cursor: pointer; }
     </style>
 </head>
-
 <body>
 
 <div class="container">
-    <h1>Add Menu for <?= htmlspecialchars($shop['shop_name']); ?></h1>
+    <div class="header-area">
+        <h1>Create or Append Menu Items</h1>
+        <div class="shop-badge">Shop: <?= htmlspecialchars($shop['shop_name']); ?></div>
+    </div>
+
     <?php if ($success): ?>
-        <div class="message success">Category and items saved successfully.</div>
+        <div class="message success">New menu catalog saved successfully.</div>
     <?php endif; ?>
     <?php if ($error): ?>
         <div class="message error"><?= htmlspecialchars($error); ?></div>
     <?php endif; ?>
 
-<form id="menuForm" action="save_menu.php" method="POST">
-    <input type="hidden" name="shop_id" value="<?= $shop['shop_id'] ?>">
-    <input type="hidden" name="brand_id" value="<?= htmlspecialchars($shop['brand_id']); ?>">
-    <input type="hidden" name="edit_cat_id" value="<?= $editedCategory ? $editedCategory['cat_id'] : 0; ?>">
+    <form id="menuForm" action="save_menu.php" method="POST" enctype="multipart/form-data">
+        <input type="hidden" name="shop_id" value="<?= $shop['shop_id'] ?>">
+        <input type="hidden" name="brand_id" value="<?= htmlspecialchars($shop['brand_id']); ?>">
+        <input type="hidden" name="edit_cat_id" value="0">
+        <input type="hidden" name="source" value="add_menu">
 
-    <p><?= htmlspecialchars($shop['shop_name']) ?></p>
+        <div class="cat-card">
+            <!-- Mode switch toggle selection -->
+            <div class="radio-group">
+                <label class="radio-label">
+                    <input type="radio" name="category_mode" value="new" checked> Create Brand New Category
+                </label>
+                <label class="radio-label">
+                    <input type="radio" name="category_mode" value="existing"> Choose Existing Category
+                </label>
+            </div>
 
-    <?php if (count($categoriesList)): ?>
-        <label>Edit Existing Category</label>
-        <select id="editCategorySelect">
-            <option value="0">Create new category</option>
-            <?php foreach ($categoriesList as $categoryOption): ?>
-                <option value="<?= $categoryOption['cat_id']; ?>" <?= $editedCategory && $editedCategory['cat_id'] === $categoryOption['cat_id'] ? 'selected' : ''; ?>>
-                    <?= htmlspecialchars($categoryOption['category_name_en']); ?>
-                </option>
-            <?php endforeach; ?>
-        </select>
-    <?php endif; ?>
+            <!-- Panel 1: Create New Category Form Block -->
+            <div id="new_cat_block">
+                <h3 style="margin-top:0; margin-bottom:15px; color:var(--primary);">New Category Information</h3>
+                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 15px;">
+                    <div>
+                        <label>Main Category (English) *</label>
+                        <input type="text" name="category_name_en" id="category_name_en" required placeholder="e.g. Starters">
+                        <button type="button" class="translate-button" id="translateCategoryBtn">AI Translate Category</button>
+                    </div>
+                    <div>
+                        <label>Main Category (Tamil)</label>
+                        <input type="text" name="category_name_ta" id="category_name_ta" placeholder="தமிழ் பெயர்">
+                    </div>
+                    <div>
+                        <label>Main Category (Hindi)</label>
+                        <input type="text" name="category_name_hi" id="category_name_hi" placeholder="हिंदी नाम">
+                    </div>
+                    <div>
+                        <label>Category Status</label>
+                        <select name="category_status" id="category_status">
+                            <option value="1">Active</option>
+                            <option value="0">Inactive</option>
+                        </select>
+                    </div>
+                </div>
+            </div>
 
-    <label>Main Category (English)</label>
-    <input type="text" name="category_name_en" id="category_name_en" required value="<?= htmlspecialchars($editedCategory['category_name_en'] ?? ''); ?>">
-    <button type="button" class="translate-button" id="translateCategoryBtn">AI Translate Category</button>
+            <!-- Panel 2: Dropdown Selector List for Existing Category -->
+            <div id="existing_cat_block" style="display: none;">
+                <h3 style="margin-top:0; margin-bottom:15px; color:var(--primary);">Select Existing Category</h3>
+                <div style="max-width: 500px;">
+                    <label>Select Target Category *</label>
+                    <select name="selected_cat_id" id="selected_cat_id">
+                        <option value="0">-- Select Category --</option>
+                        <?php foreach($categoriesList as $c): ?>
+                            <option value="<?= $c['cat_id'] ?>"><?= htmlspecialchars($c['category_name_en']) ?></option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
+            </div>
+        </div>
 
-    <label>Main Category (Tamil)</label>
-    <input type="text" name="category_name_ta" id="category_name_ta" value="<?= htmlspecialchars($editedCategory['category_name_ta'] ?? ''); ?>">
+        <h3 style="color: var(--secondary); margin-bottom: 10px;">Menu Items Setup</h3>
+        <div class="item-table-header">
+            <div>Name (EN) *</div>
+            <div>Name (TA)</div>
+            <div>Name (HI)</div>
+            <div>Description</div>
+            <div>Image File</div>
+            <div>Price *</div>
+            <div>Portion</div>
+            <div>P.Value</div>
+            <div>P.Unit</div>
+            <div>Sort</div>
+            <div>Type</div>
+            <div>Status</div>
+            <div></div>
+        </div>
+        
+        <div id="itemList"></div>
+        
+        <div class="button-row">
+            <button type="button" class="secondary" id="addItem">+ Add Row</button>
+            <button type="button" class="secondary" id="clearItems" style="background:#e2e8f0; color:var(--text);">Clear Rows</button>
+            <button type="button" class="translate-button" id="translateItemsBtn" style="margin-top:0;">AI Translate Rows</button>
+        </div>
 
-    <label>Main Category (Hindi)</label>
-    <input type="text" name="category_name_hi" id="category_name_hi" value="<?= htmlspecialchars($editedCategory['category_name_hi'] ?? ''); ?>">
-
-    <label>Category Status</label>
-    <select name="category_status" id="category_status">
-        <option value="1" <?= !$editedCategory || $editedCategory['status'] == 1 ? 'selected' : ''; ?>>Active</option>
-        <option value="0" <?= $editedCategory && $editedCategory['status'] == 0 ? 'selected' : ''; ?>>Inactive</option>
-    </select>
-
-    <label>Menu Items</label>
-    <div id="itemList"></div>
-    <div class="button-row">
-        <button type="button" class="secondary" id="addItem">+ Add item</button>
-        <button type="button" class="secondary" id="clearItems">Clear all</button>
-        <button type="button" class="translate-button" id="translateItemsBtn">AI Translate Items</button>
-    </div>
-
-    <div class="button-row" style="margin-top:24px;">
-        <button type="submit" class="primary">Save Category + Items</button>
-        <a href="categories.php?shop_id=<?= $shop['shop_id']; ?>" style="text-decoration:none"><button type="button" class="secondary">View Shop Categories</button></a>
-    </div>
-</form>
+        <div class="button-row" style="margin-top:32px; border-top:1px solid var(--border); padding-top:20px;">
+            <button type="submit" class="primary" style="padding:12px 30px;">Save Menu Records</button>
+            <a href="categories.php?shop_id=<?= $shop['shop_id']; ?>" class="btn secondary">View Shop Categories</a>
+        </div>
+    </form>
+</div>
 
 <script>
 (function(){
@@ -169,166 +200,121 @@ $error = isset($_GET['error']) ? $_GET['error'] : null;
     const addItemButton = document.getElementById('addItem');
     const clearItemsButton = document.getElementById('clearItems');
     const menuForm = document.getElementById('menuForm');
-    const editSelect = document.getElementById('editCategorySelect');
 
-    function attachAutoTranslate(inputEn, inputTa, inputHi) {
-        inputEn.addEventListener('input', function() {
-            const value = inputEn.value;
-            inputTa.value = value;
-            inputHi.value = value;
+    // Toggle Category Modes Display and Validation
+    const categoryModeRadios = document.querySelectorAll('input[name="category_mode"]');
+    const newCatBlock = document.getElementById('new_cat_block');
+    const existingCatBlock = document.getElementById('existing_cat_block');
+    const categoryNameEnInput = document.getElementById('category_name_en');
+    const selectedCatIdDropdown = document.getElementById('selected_cat_id');
+
+    categoryModeRadios.forEach(radio => {
+        radio.addEventListener('change', (e) => {
+            if (e.target.value === 'new') {
+                newCatBlock.style.display = 'block';
+                existingCatBlock.style.display = 'none';
+                categoryNameEnInput.setAttribute('required', 'required');
+                selectedCatIdDropdown.removeAttribute('required');
+            } else {
+                newCatBlock.style.display = 'none';
+                existingCatBlock.style.display = 'block';
+                categoryNameEnInput.removeAttribute('required');
+                selectedCatIdDropdown.setAttribute('required', 'required');
+            }
         });
-    }
+    });
 
-    function addItemRow(valueEn = '', valueTa = '', valueHi = '', valuePrice = '', status = 1) {
+    // Handle Form Submission Validation
+    menuForm.addEventListener('submit', function(e) {
+        const mode = document.querySelector('input[name="category_mode"]:checked').value;
+        if (mode === 'existing' && selectedCatIdDropdown.value === "0") {
+            e.preventDefault();
+            alert('Please select a valid existing category from the list.');
+        }
+    });
+
+    function addItemRow() {
         const row = document.createElement('div');
         row.className = 'item-row';
 
-        const inputEn = document.createElement('input');
-        inputEn.type = 'text';
-        inputEn.name = 'item_names_en[]';
-        inputEn.value = valueEn;
-        inputEn.placeholder = 'Item name (EN)';
-        inputEn.required = true;
+        row.innerHTML = `
+            <input type="hidden" name="item_ids[]" value="">
+            <input type="text" name="item_names_en[]" placeholder="Item name (EN)" required>
+            <input type="text" name="item_names_ta[]" placeholder="Name (TA)">
+            <input type="text" name="item_names_hi[]" placeholder="Name (HI)">
+            <input type="text" name="item_descriptions[]" placeholder="Description">
+            <input type="file" name="item_images_files[]" accept="image/*">
+            <input type="hidden" name="item_existing_images[]" value="">
+            <input type="number" name="item_prices[]" placeholder="0.00" step="0.01" min="0" required>
+            <select name="item_portion_names[]">
+                <option value="Full">Full</option>
+                <option value="Half (1/2)">Half (1/2)</option>
+                <option value="KG">KG</option>
+                <option value="Grams">Grams</option>
+                <option value="250g">250g</option>
+                <option value="500g">500g</option>
+            </select>
+            <input type="number" name="item_portion_values[]" placeholder="Value" step="0.01">
+            <input type="text" name="item_portion_units[]" placeholder="Unit">
+            <input type="number" name="item_sort_orders[]" value="0">
+            <select name="item_is_vegs[]"><option value="1">Veg</option><option value="0">Non-Veg</option></select>
+            <select name="item_statuses[]"><option value="1">Active</option><option value="0">Inactive</option></select>
+            <button type="button" class="remove-btn">✕</button>
+        `;
 
-        const inputTa = document.createElement('input');
-        inputTa.type = 'text';
-        inputTa.name = 'item_names_ta[]';
-        inputTa.value = valueTa;
-        inputTa.placeholder = 'Item name (TA)';
-
-        const inputHi = document.createElement('input');
-        inputHi.type = 'text';
-        inputHi.name = 'item_names_hi[]';
-        inputHi.value = valueHi;
-        inputHi.placeholder = 'Item name (HI)';
-
-        const inputPrice = document.createElement('input');
-        inputPrice.type = 'number';
-        inputPrice.name = 'item_prices[]';
-        inputPrice.value = valuePrice;
-        inputPrice.placeholder = 'Price';
-        inputPrice.step = '0.01';
-        inputPrice.min = '0';
-
-        const select = document.createElement('select');
-        select.name = 'item_statuses[]';
-        select.innerHTML = '<option value="1">Active</option><option value="0">Inactive</option>';
-        select.value = status.toString();
-
-        const removeButton = document.createElement('button');
-        removeButton.type = 'button';
-        removeButton.textContent = '✕';
-        removeButton.addEventListener('click', function() {
-            row.remove();
+        row.querySelector('.remove-btn').addEventListener('click', () => {
+            if(itemList.children.length > 1) row.remove();
         });
 
-        row.appendChild(inputEn);
-        row.appendChild(inputTa);
-        row.appendChild(inputHi);
-        row.appendChild(inputPrice);
-        row.appendChild(select);
-        row.appendChild(removeButton);
+        const inputEn = row.querySelector('input[name="item_names_en[]"]');
+        const inputTa = row.querySelector('input[name="item_names_ta[]"]');
+        const inputHi = row.querySelector('input[name="item_names_hi[]"]');
+        inputEn.addEventListener('input', () => {
+            inputTa.value = inputEn.value;
+            inputHi.value = inputEn.value;
+        });
+
         itemList.appendChild(row);
-
-        attachAutoTranslate(inputEn, inputTa, inputHi);
     }
 
-    addItemButton.addEventListener('click', function() {
-        addItemRow('');
-    });
+    addItemButton.addEventListener('click', addItemRow);
+    clearItemsButton.addEventListener('click', () => { itemList.innerHTML = ''; addItemRow(); });
+    
+    addItemRow(); // Init first row
 
-    clearItemsButton.addEventListener('click', function() {
-        itemList.innerHTML = '';
-    });
-
-    const editedItems = <?= json_encode($editedItems); ?>;
-    if (editedItems.length > 0) {
-        itemList.innerHTML = '';
-        editedItems.forEach(function(item) { addItemRow(item.name, item.name_ta || '', item.name_hi || '', item.price || '', item.status); });
-    } else {
-        addItemRow('Espresso', '', '', '', 1);
-        addItemRow('Cappuccino', '', '', '', 1);
-    }
-
-    const categoryNameEnInput = document.getElementById('category_name_en');
-    const categoryNameTaInput = document.getElementById('category_name_ta');
-    const categoryNameHiInput = document.getElementById('category_name_hi');
-    const translateCategoryBtn = document.getElementById('translateCategoryBtn');
-    const translateItemsBtn = document.getElementById('translateItemsBtn');
-
-    if (categoryNameEnInput) {
-        categoryNameEnInput.addEventListener('input', function() {
-            const value = categoryNameEnInput.value;
-            categoryNameTaInput.value = value;
-            categoryNameHiInput.value = value;
-        });
-    }
-
+    // Translation Utility Accessors
     async function callAiTranslate(text) {
         try {
-            const response = await fetch('translate_menu.php', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ text }),
-            });
-            const data = await response.json();
-            return data;
-        } catch (error) {
-            console.error('Translation error', error);
-            return null;
+            const r = await fetch('translate_menu.php', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text }) });
+            return await r.json();
+        } catch(e) { return null; }
+    }
+
+    document.getElementById('translateCategoryBtn').addEventListener('click', async () => {
+        const text = document.getElementById('category_name_en').value.trim();
+        if (!text) return;
+        const res = await callAiTranslate(text);
+        if (res) {
+            document.getElementById('category_name_ta').value = res.tamil || '';
+            document.getElementById('category_name_hi').value = res.hindi || '';
         }
-    }
+    });
 
-    if (translateCategoryBtn) {
-        translateCategoryBtn.addEventListener('click', async function() {
-            const text = categoryNameEnInput.value.trim();
-            if (!text) return;
-            const result = await callAiTranslate(text);
-            if (result) {
-                categoryNameTaInput.value = result.tamil;
-                categoryNameHiInput.value = result.hindi;
-            }
-        });
-    }
-
-    if (translateItemsBtn) {
-        translateItemsBtn.addEventListener('click', async function() {
-            const rows = Array.from(itemList.querySelectorAll('.item-row'));
-            const englishTexts = rows.map(row => row.querySelector('input[name="item_names_en[]"]').value.trim()).filter(Boolean);
-            if (!englishTexts.length) return;
-            const result = await callAiTranslate(englishTexts.join('\n'));
-            if (result && result.items) {
-                result.items.forEach((item, index) => {
-                    const row = rows[index];
-                    if (!row) return;
-                    row.querySelector('input[name="item_names_ta[]"]').value = item.tamil;
-                    row.querySelector('input[name="item_names_hi[]"]').value = item.hindi;
-                });
-            }
-        });
-    }
-
-    if (editSelect) {
-        editSelect.addEventListener('change', function() {
-            const selected = this.value;
-            const baseUrl = window.location.pathname + '?shop_id=<?= $shopId; ?>';
-            window.location.href = selected && selected !== '0' ? baseUrl + '&edit_category=' + encodeURIComponent(selected) : baseUrl;
-        });
-    }
-
-    menuForm.addEventListener('submit', function(event) {
-        const values = Array.from(itemList.querySelectorAll('input[name="item_names_en[]"]'))
-            .map(input => input.value.trim())
-            .filter(Boolean);
-
-        if (!values.length) {
-            event.preventDefault();
-            alert('Please add at least one menu item.');
-            return;
+    document.getElementById('translateItemsBtn').addEventListener('click', async () => {
+        const rows = Array.from(itemList.querySelectorAll('.item-row'));
+        const texts = rows.map(r => r.querySelector('input[name="item_names_en[]"]').value.trim()).filter(Boolean);
+        if (!texts.length) return;
+        const res = await callAiTranslate(texts.join('\n'));
+        if (res && res.items) {
+            res.items.forEach((item, idx) => {
+                if (rows[idx]) {
+                    rows[idx].querySelector('input[name="item_names_ta[]"]').value = item.tamil || '';
+                    rows[idx].querySelector('input[name="item_names_hi[]"]').value = item.hindi || '';
+                }
+            });
         }
     });
 })();
 </script>
-
 </body>
 </html>

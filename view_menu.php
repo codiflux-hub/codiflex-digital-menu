@@ -66,7 +66,7 @@ if ($shopId > 0) {
             }
 
             if (!empty($categories)) {
-                $itemStmt = $conn->prepare('SELECT cat_id, item_name_en, item_name_ta, item_name_hi, price, status FROM menu_items WHERE shop_id = ? AND status = 1 ORDER BY cat_id, item_name_en');
+                $itemStmt = $conn->prepare('SELECT cat_id, item_name_en, item_name_ta, item_name_hi, description, price, status, image_path, is_veg, available, portion_name, portion_value, portion_unit FROM menu_items WHERE shop_id = ? AND status = 1 ORDER BY cat_id, item_name_en');
                 if ($itemStmt) {
                     $itemStmt->bind_param('i', $shopId);
                     $itemStmt->execute();
@@ -109,6 +109,7 @@ if ($shopId > 0) {
         .category-card.open .item-list { display: block; }
         .item-list li { padding: 11px 0; border-bottom: 1px solid #eee; display: flex; justify-content: space-between; align-items: center; gap: 12px; }
         .item-list li:last-child { border-bottom: none; }
+        .item-desc { color: #666; font-size: 0.95rem; margin-top: 6px; }
         .item-price { font-weight: 700; color: #2c3e50; }
         .empty-state { background: white; padding: 24px; border-radius: 12px; text-align: center; color: #777; }
     </style>
@@ -140,8 +141,19 @@ if ($shopId > 0) {
                         <?php if (!empty($category['items'])): ?>
                             <?php foreach ($category['items'] as $item): ?>
                                 <li>
-                                    <span><?= htmlspecialchars($item['item_name_' . $lang] ?? $item['item_name_en']); ?></span>
+                                    <div>
+                                                <strong><?= htmlspecialchars($item['item_name_' . $lang] ?? $item['item_name_en']); ?></strong>
+                                                <?php if (!empty($item['description'])): ?>
+                                                    <div class="item-desc"><?= htmlspecialchars($item['description']); ?></div>
+                                                <?php endif; ?>
+                                                <?php if (!empty($item['portion_name']) || !empty($item['portion_value']) || !empty($item['portion_unit'])): ?>
+                                                    <div class="item-desc">Portion: <?= htmlspecialchars($item['portion_name'] ?? ''); ?> <?= $item['portion_value'] ? '(' . htmlspecialchars($item['portion_value']) . ' ' . htmlspecialchars($item['portion_unit'] ?? '') . ')' : ''; ?></div>
+                                                <?php endif; ?>
+                                    </div>
                                     <span class="item-price">₹<?= htmlspecialchars(number_format((float)$item['price'], 2)); ?></span>
+                                    <?php if (!empty($item['image_path'])): ?>
+                                        <img src="<?= htmlspecialchars($item['image_path']); ?>" alt="item" style="width:56px;height:56px;object-fit:cover;border-radius:8px;margin-left:8px;">
+                                    <?php endif; ?>
                                 </li>
                             <?php endforeach; ?>
                         <?php else: ?>

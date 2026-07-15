@@ -128,8 +128,12 @@ $conn->close();
                 <i class="fas fa-list"></i>
                 <p>Categories</p>
             </a>
+            <a href="bulk_import.php" class="menu-item">
+                <i class="fas fa-file-import"></i>
+                <p>Bulk Import</p>
+            </a>
         </div>
-        <div class="menu-grid">
+        <div class="menu-grid mt-3">
             <a href="view_shop.php<?php if ($shop_id > 0) echo '?shop_id=' . $shop_id; ?>" class="menu-item">
                 <i class="fas fa-list"></i>
                 <p>View Shop</p>

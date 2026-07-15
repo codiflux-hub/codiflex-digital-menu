@@ -16,6 +16,7 @@ $text = [
         'title'    => 'Codeflex Digital Menu',
         'sub'      => 'Choose a Shop',
         'language' => 'Language',
+        'back'     => 'Back',
         'empty'    => 'No shops available.',
     ],
 
@@ -23,6 +24,7 @@ $text = [
         'title'    => 'கோடிஃப்ளக்ஸ் டிஜிட்டல் மெனு',
         'sub'      => 'ஒரு கடையைத் தேர்ந்தெடுக்கவும்',
         'language' => 'மொழி',
+        'back'     => 'பின் செல்',
         'empty'    => 'கடைகள் எதுவும் இல்லை.',
     ],
 
@@ -30,6 +32,7 @@ $text = [
         'title'    => 'कोडफ्लेक्स डिजिटल मेनु',
         'sub'      => 'एक दुकान चुनें',
         'language' => 'भाषा',
+        'back'     => 'वापस जाएँ',
         'empty'    => 'कोई दुकान उपलब्ध नहीं है।',
     ]
 
@@ -86,16 +89,43 @@ body{
     text-align:center;
 }
 
-.lang-bar{
+.top-bar{
     max-width:900px;
-    margin:auto;
-    text-align:right;
-    margin-bottom:20px;
+    margin:0 auto 20px;
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    gap:12px;
+    flex-wrap:wrap;
+}
+
+.back-button{
+    display:inline-flex;
+    align-items:center;
+    gap:6px;
+    background:#3498db;
+    color:white;
+    text-decoration:none;
+    padding:10px 16px;
+    border-radius:10px;
+    font-weight:600;
+}
+
+.back-button:hover{
+    background:#2980b9;
+}
+
+.lang-bar{
+    display:flex;
+    align-items:center;
+    justify-content:flex-end;
+    flex-wrap:wrap;
+    gap:8px;
+    margin:0;
 }
 
 .lang-bar a{
     text-decoration:none;
-    margin-left:10px;
     color:#3498db;
     font-weight:bold;
 }
@@ -184,17 +214,16 @@ body{
 
 <body>
 
-<div class="lang-bar">
-
-<strong><?= htmlspecialchars($text[$lang]['language']); ?>:</strong>
-
-<a href="?lang=en">English</a>
-
-<a href="?lang=ta">தமிழ்</a>
-
-<a href="?lang=hi">हिन्दी</a>
-
+<div class="top-bar">
+    <a class="back-button" href="master_dashboard.php?lang=<?= htmlspecialchars($lang); ?>">← <?= htmlspecialchars($text[$lang]['back']); ?></a>
+    <div class="lang-bar">
+        <strong><?= htmlspecialchars($text[$lang]['language']); ?>:</strong>
+        <a href="?lang=en">English</a>
+        <a href="?lang=ta">தமிழ்</a>
+        <a href="?lang=hi">हिन्दी</a>
+    </div>
 </div>
+
 
 <div class="hero">
 
@@ -211,8 +240,7 @@ body{
 <?php foreach($shops as $shop): ?>
 
 <a class="shop-card"
-   href="categories.php?shop_id=<?= $shop['shop_id']; ?>&lang=<?= $lang; ?>">
-
+           href="categories.php?shop_id=<?= $shop['shop_id']; ?>&lang=<?= $lang; ?>&source=edit_menu">
 <h2><?= htmlspecialchars($shop['shop_name']); ?></h2>
 
 <p><strong><?= htmlspecialchars($shop['shop_description']); ?></strong></p>
